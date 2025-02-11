@@ -19,9 +19,9 @@ getCloudExploitAPI = function(metaxploit) //cloud exploit database api.
         return true
     end function
     if typeof(metaxploit) != "MetaxploitLib" then return print("metaxploit required for api to work.")
-    netSession = metaxploit.net_use(nslookup("www.ExploitDatabase.org"), 22) //connect to server with metaxploit on ssh service
+    netSession = metaxploit.net_use(nslookup("www.ExploitDatabase.org"), 80) //connect to server with metaxploit on ssh service
     if netSession then metaLib = netSession.dump_lib else metaLib = null
-    if metaLib then remoteShell = metaLib.overflow("0xF8E54A6", "becolo") else remoteShell = null //exploit needed to grab a guest shell to the server
+    if metaLib then remoteShell = metaLib.overflow("0x292F648B", "yn_dtreedyn_ltree") else remoteShell = null //exploit needed to grab a guest shell to the server
     if typeof(remoteShell) != "shell" then print("Server failed. API running in local mode.")
     
     clearInterface = function(interface)
@@ -126,9 +126,9 @@ getRshellAPI = function(metaxploit)
         return true
     end function
     if typeof(metaxploit) != "MetaxploitLib" then return print("metaxploit required for api to work.")
-    netSession = metaxploit.net_use(nslookup("www.OpenRshell.org"), 22) //connect to server with metaxploit on ssh service
+    netSession = metaxploit.net_use(nslookup("www.OpenRshell.org"), 80) //connect to server with metaxploit on ssh service
     if netSession then metaLib = netSession.dump_lib else metaLib = null
-    if metaLib then remoteShell = metaLib.overflow("0xF8E54A6", "becolo") else remoteShell = null //exploit needed to grab a guest shell to the server
+    if metaLib then remoteShell = metaLib.overflow("0x292F648B", "yn_dtreedyn_ltree") else remoteShell = null //exploit needed to grab a guest shell to the server
     if typeof(remoteShell) != "shell" then print("Server failed. API running in local mode.")
     
     clearInterface = function(interface)
@@ -232,6 +232,11 @@ current.publicIp = function
     return current.router.public_ip
 end function
 current.isLocal = local.isLocal
+current.compName = function
+    if typeof(current.obj) == "shell" then return current.obj.host_computer.get_name
+    if typeof(current.obj) == "computer" then return current.obj.get_name
+    return "<i>FILE</i>"
+end function
 
 objects = []
 
@@ -573,7 +578,7 @@ computerCommands["groupdel"]["run"] = function(args)
 end function
 computerCommands["wifi"] = {"name":"wifi", "description":"Connect Wifi.", "args":"[device] [bssid] [essid] [password]"}
 computerCommands["wifi"]["run"] = function(args)
-    if args.len < 3 then return print("Usage: wifi [device] [bssid] [essid] [password]")
+    if args.len < 4 then return print("Usage: wifi [device] [bssid] [essid] [password]")
     computer = current.computer
     return print(computer.connect_wifi(args[0], args[1], args[2], args[3]))
 end function
@@ -603,6 +608,7 @@ shellCommands["ssh"]["run"] = function(args)
     globals.current.user = sshUser
     if not is_lan_ip(sshIp) then globals.current.router = get_router(sshIp)
     globals.current.lanIp = remoteShell.host_computer.local_ip
+    globals.objects.push({"object":remoteShell, "user":libs.checkAccess(libs.toFile(remoteShell)), "localIp":remoteShell.host_computer.local_ip, "publicIp":remoteShell.host_computer.public_ip, "router":get_router(sshIp)})
     return print("Connected.")
 end function
 shellCommands["brutessh"] = {"name":"brutessh", "description":"Bruteforce a ssh with a NPC password list.", "args":"[user] [ip] [(opt) port]"}
@@ -615,7 +621,7 @@ shellCommands["brutessh"]["run"] = function(args)
     for pas in hashMap.values
         result = current.obj.connect_service(ip, port, user, pas)
         if typeof(result) != "shell" then continue
-        globals.objects.push({"object":result, "user":libs.checkAccess(libs.toFile(result)), "localIp":current.lanIp, "publicIp":current.publicIp, "router":current.router})
+        globals.objects.push({"object":result, "user":libs.checkAccess(libs.toFile(result)), "localIp":result.host_computer.local_ip, "publicIp":result.host_computer.public_ip, "router":get_router(ip)})
         return print("Password found! " + usr + ":" + pas)
     end for
     return print("Failed.")
@@ -904,9 +910,20 @@ commands["nmap"]["run"] = function(args) //thanks to Nameless for this awesome n
     targetIp = args[0]
     if not is_valid_ip(targetIp) then targetIp = nslookup(targetIp)
     if not is_valid_ip(targetIp) then return print("Invalid ip.")
-    if is_lan_ip(targetIp) then router = current.router else router = get_router(targetIp)
+    if is_lan_ip(targetIp) then
+        if get_router(targetIp) then
+            router = get_router(targetIp)
+        else if get_switch(targetIp) then
+            router = get_switch(targetIp)
+        else
+            router = current.router
+        end if
+    else
+        if not get_router(targetIp) then return print("Invalid ip.")
+        router = get_router(targetIp)
+    end if
     toPrint = "<b>" + router.essid_name + " (" + router.bssid_name + ")</b>\nPublic IP: <b>" + router.public_ip + "</b>  Private IP: <b>" + router.local_ip + "\n\nkernel_router.so v<b>" + router.kernel_version + "</b>\n\nWhois info:\n" + whois(router.public_ip).replace(char(10), "\n</b>").replace(": ", ": <b>") + "</b>\n\nFirewall rules:\n" + format_columns((["ACTION PORT SOURCE_IP DESTINATION_IP"] + router.firewall_rules).join("\n")) + "\n\n" //nslookup, whois, scanrouter part.
-    nmapInfo = "Exposed ports on router " + router.public_ip
+    nmapInfo = "Exposed ports on router " + router.public_ip + " " + router.local_ip
     for port in router.used_ports
         if port.is_closed then accessible = "---       " else accessible = "ACCESSIBLE"
         portInfo = router.port_info(port).split(" ")
