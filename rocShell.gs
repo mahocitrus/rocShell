@@ -2,7 +2,7 @@
 
 //clear_screen //if you dont like screen to be cleared remove this line
 
-{"ver":"1.1.1", "api":true} //release. today is huge.
+{"ver":"1.1.2", "api":true} //release. today is huge.
 
 getCloudExploitAPI = function(metaxploit) //cloud exploit database api.
     recursiveCheck = function(anyObject, maxDepth = -1)
@@ -19,7 +19,7 @@ getCloudExploitAPI = function(metaxploit) //cloud exploit database api.
         return true
     end function
     if typeof(metaxploit) != "MetaxploitLib" then return print("metaxploit required for api to work.")
-    netSession = metaxploit.net_use(nslookup("www.ExploitDatabase.org"), 80) //connect to server with metaxploit on ssh service
+    netSession = null //commented out API since zeroday update makes API service hard to host. //metaxploit.net_use(nslookup("www.ExploitDatabase.org"), 80) //connect to server with metaxploit on ssh service
     if netSession then metaLib = netSession.dump_lib else metaLib = null
     if metaLib then remoteShell = metaLib.overflow("0x292F648B", "yn_dtreedyn_ltree") else remoteShell = null //exploit needed to grab a guest shell to the server
     if typeof(remoteShell) != "shell" then print("Server failed. API running in local mode.")
@@ -126,7 +126,7 @@ getRshellAPI = function(metaxploit)
         return true
     end function
     if typeof(metaxploit) != "MetaxploitLib" then return print("metaxploit required for api to work.")
-    netSession = metaxploit.net_use(nslookup("www.OpenRshell.org"), 80) //connect to server with metaxploit on ssh service
+    netSession = null //commented out API since zeroday update makes API service hard to host. //metaxploit.net_use(nslookup("www.OpenRshell.org"), 80) //connect to server with metaxploit on ssh service
     if netSession then metaLib = netSession.dump_lib else metaLib = null
     if metaLib then remoteShell = metaLib.overflow("0x292F648B", "yn_dtreedyn_ltree") else remoteShell = null //exploit needed to grab a guest shell to the server
     if typeof(remoteShell) != "shell" then print("Server failed. API running in local mode.")
@@ -270,6 +270,7 @@ libs.changeDir = function(toPath, fileObject) //go to another dir
     for p in toPath
         found = false
         for f in fileObject.get_folders
+            if typeof(f) != "file" then continue
             if not f.name == p then continue
             found = true
             fileObject = f
@@ -351,6 +352,7 @@ libs.checkAccess = function(fileObject) //check perm for npc machine
     end while
     homeFolder = null
     for folder in fileObject.get_folders
+        if typeof(folder) != "file" then continue
         if folder.name == "root" then
             if folder.has_permission("w") and folder.has_permission("r") and folder.has_permission("x") then return "root"
         end if
@@ -700,26 +702,26 @@ shellCommands["jump"]["run"] = function(args)
     if args[0] != "compile" and args[0] != "upload" then return print("mode can only be compile or upload.")
     if args.len < 2 then return print("Missing remote path.")
     custom_payload = args.indexOf("--custom_payload")
-    payload = "//code start
-interface = get_custom_object
-if params.len < 1 then exit(""[sudo/exploit] [user/lib_path] [pass]"")
-if params[0] == ""sudo"" then
-    if params.len < 3 then exit(""sudo mode need username and password."")
-    interface.shell = get_shell(params[1], params[2])
-    exit({""shell"":""Done."", ""null"":""invalid user/pass.""}[typeof(interface.shell)])
-else if params[0] == ""exploit"" then
-    if params.len < 2 then exit(""exploit mode need lib path."")
-    metaxploit = include_lib(current_path + ""/metaxploit.so"")
-    if not metaxploit then metaxploit = include_lib(""/lib/metaxploit.so"")
-    if not metaxploit then exit(""metaxploit.so not found"")
-    metaLib = metaxploit.load(params[1])
-    if not metaLib then exit(""lib not found."")
-    interface.metaLib = metaLib
-    exit(""Done."")
-else
-    exit(""[sudo/exploit] [user/lib_path] [pass]"")
-end if
-//code end"
+    payload = "//code start" + char(10) +
+"interface = get_custom_object" + char(10) +
+"if params.len < 1 then exit(""[sudo/exploit] [user/lib_path] [pass]"")" + char(10) +
+"if params[0] == ""sudo"" then" + char(10) +
+"    if params.len < 3 then exit(""sudo mode need username and password."")" + char(10) +
+"    interface.shell = get_shell(params[1], params[2])" + char(10) +
+"    exit({""shell"":""Done."", ""null"":""invalid user/pass.""}[typeof(interface.shell)])" + char(10) +
+"else if params[0] == ""exploit"" then" + char(10) +
+"    if params.len < 2 then exit(""exploit mode need lib path."")" + char(10) +
+"    metaxploit = include_lib(current_path + ""/metaxploit.so"")" + char(10) +
+"    if not metaxploit then metaxploit = include_lib(""/lib/metaxploit.so"")" + char(10) +
+"    if not metaxploit then exit(""metaxploit.so not found"")" + char(10) +
+"    metaLib = metaxploit.load(params[1])" + char(10) +
+"    if not metaLib then exit(""lib not found."")" + char(10) +
+"    interface.metaLib = metaLib" + char(10) +
+"    exit(""Done."")" + char(10) +
+"else" + char(10) +
+"    exit(""[sudo/exploit] [user/lib_path] [pass]"")" + char(10) +
+"end if" + char(10) +
+"//code end"
     if custom_payload != null then
         if custom_payload == args.len - 1 then return print("Provided flag ""--custom_payload"" without providing payload path.")
         payloadFile = local.computer.File(args[custom_payload + 1])
@@ -998,9 +1000,9 @@ commands["ls"]["run"] = function(args)
     if not typeof(toFolder) == "file" then return print("No such directory.")
     if not toFolder.is_folder then return print("No such directory.")
     subFiles = toFolder.get_folders + toFolder.get_files
-    subFiles.sort
     output = "NAME TYPE +WRX FILE_SIZE PERMISSIONS OWNER GROUP"
     for subFile in subFiles
+        if typeof(subFiles) != "file" then continue
         nameFile = subFile.name.replace(" ","_")
         permission = subFile.permissions
         owner = subFile.owner
