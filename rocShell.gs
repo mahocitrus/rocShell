@@ -975,6 +975,10 @@ commands["cd"]["run"] = function(args)
         toPath = libs.absolutePath(args[0], current.folder.path)
         if not toPath then return null
     end if
+    if typeof(current.obj) == "shell" or typeof(current.obj) == "computer" then
+        current.folder = current.computer.File(toPath)
+        return true
+    end if
     folderObj = current.folder
     while folderObj.parent
         folderObj = folderObj.parent
